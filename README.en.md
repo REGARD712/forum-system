@@ -2,11 +2,11 @@
 
 [中文说明](README.md)
 
-A forum system built with Spring Boot, Spring MVC, MyBatis, and MySQL. It implements end-to-end workflows for users, boards, articles, replies, and private messages. The project is intended for learning layered Java Web development, database modeling, transaction management, authentication, authorization, and asynchronous browser-server interaction.
+A forum system built with Spring Boot, Spring MVC, MyBatis, and MySQL. It implements end-to-end workflows for users, boards, articles, replies, and private messages, and adds a RAG knowledge base plus AI Q&A over forum articles. The project is intended for learning layered Java Web development, database modeling, transaction management, authentication, authorization, asynchronous browser-server interaction, and Spring AI application development.
 
 ## Overview
 
-The project uses a front-end/back-end separated development style. The front end consists of HTML, CSS, JavaScript, and jQuery AJAX, while the back end exposes JSON APIs through Spring MVC. At present, the static pages and back-end code are served and deployed by the same Spring Boot application rather than as two independently deployed services.
+The project uses a front-end/back-end separated development style. The front end consists of HTML, CSS, JavaScript, and jQuery AJAX, while the back end exposes JSON APIs through Spring MVC. The forum's static pages and back-end code are served by the same Spring Boot application; AI Q&A is extracted into a separately deployed `forum-ai` service that the forum calls through a reverse proxy (see "Architecture").
 
 Beyond basic CRUD operations, the project implements business rules such as:
 
@@ -25,6 +25,7 @@ Beyond basic CRUD operations, the project implements business rules such as:
 | Articles | Publishing, queries by board or user, details, visit counts, editing, like counts, soft deletion |
 | Replies | First-level replies, reply lists, reply count maintenance |
 | Private messages | Sending, unread counts, inbox lists, marking as read, replying |
+| AI Q&A | RAG knowledge base built from forum articles, multi-turn chat, cited sources, knowledge-base status and rebuild |
 | Shared capabilities | Session-based login, login interception, unified responses, global exception handling, Swagger API documentation, basic Actuator health checks |
 
 ## Technology Stack
@@ -37,6 +38,8 @@ Beyond basic CRUD operations, the project implements business rules such as:
 | Front end | HTML, CSS, JavaScript, jQuery AJAX, Editor.md |
 | Engineering support | Springfox Swagger, Spring Boot Actuator, Lombok |
 | Authentication | HttpSession, Spring MVC HandlerInterceptor |
+| AI service | Java 17, Spring Boot 3.5.3, Spring AI 1.0.1, Spring AI Alibaba (DashScope embeddings), SimpleVectorStore |
+| Models | DeepSeek (OpenAI-compatible API), Alibaba Cloud DashScope `text-embedding-v4` |
 
 ## Architecture
 
@@ -57,6 +60,21 @@ MySQL
 ```
 
 A login interceptor checks the session before Controller execution. A global exception handler and a unified response structure standardize API responses. Multi-step writes for publishing, replying, deleting, and private-message replies use declarative transactions so that they commit or roll back as a whole.
+
+AI Q&A is provided by a separate `forum-ai` service (Java 17 + Spring AI). The forum forwards `/ai/api/**` to that service through `AiProxyController`, so the chat page remains same-origin and protected by the login interceptor, while the main application stays on Java 8.
+
+```text
+Browser (ai.html)
+      |
+      v
+Forum Controller -- /ai/api/** reverse proxy --> forum-ai (8081)
+      |                                             |
+      |                                             +-- Knowledge base: MySQL articles -> split -> embed -> SimpleVectorStore
+      |                                             +-- Retrieval: QuestionAnswerAdvisor (topK similarity search)
+      |                                             +-- Generation: DeepSeek (OpenAI-compatible API)
+      v
+  JSON answer + cited sources
+```
 
 ## Project Structure
 
@@ -79,6 +97,14 @@ forum-system/                         # Repository root
 │   │   └── application.yml           # Application configuration
 │   ├── src/forum_db.sql              # Schema and seed-data script
 │   └── pom.xml                       # Maven configuration
+├── forum-ai/                         # AI service (Java 17, standalone Maven project)
+│   ├── src/main/java/com/me/forum/ai/
+│   │   ├── config/                   # ChatClient, vector store, properties
+│   │   ├── controller/               # Chat and knowledge-base APIs
+│   │   ├── rag/                      # Document loading, splitting, embedding, knowledge base
+│   │   └── service/                  # Retrieval-augmented answer generation
+│   ├── src/main/resources/application.yml
+│   └── pom.xml
 ├── README.md                         # Chinese documentation
 └── README.en.md                      # English documentation
 ```
@@ -89,9 +115,12 @@ forum-system/                         # Repository root
 
 Install and prepare:
 
-- JDK 8
+- JDK 8: runs the main forum application
+- JDK 17: runs the `forum-ai` module (required by Spring AI)
 - Maven 3.x
 - An available MySQL server
+- A DeepSeek API key (chat model)
+- An Alibaba Cloud DashScope API key (embeddings, optional; an offline embedding model is also available)
 
 ### 2. Clone the Repository
 
@@ -116,23 +145,31 @@ The script creates five core tables:
 
 **Warning: the script drops and recreates the `forum_db` database. Back up any data you need before running it.**
 
-### 4. Configure the Local Environment
+### 4. Configure Environment Variables
 
-Update [application.yml](forum-system/src/main/resources/application.yml) for your environment:
+Both services read sensitive settings from environment variables so that secrets are not committed:
 
-- `spring.datasource.url`: MySQL host, port, and database name.
-- `spring.datasource.username`: Database username.
-- `spring.datasource.password`: Database password.
-- `server.port`: Server port, currently configured as `27271`.
-- `logging.file.path`: Log directory, which must be writable by the current user.
+| Variable | Purpose |
+| --- | --- |
+| `MYSQL_PASSWORD` | Database password (shared by the forum and the AI service) |
+| `DEEPSEEK_API_KEY` | DeepSeek API key for chat generation |
+| `DASHSCOPE_API_KEY` | Alibaba Cloud DashScope API key for online embeddings |
+| `EMBEDDING_PROVIDER` | Embedding provider: `dashscope` (default) or `none` (built-in offline model) |
 
-Do not commit real database passwords or other sensitive configuration to a public repository.
+To change other settings, edit the forum [application.yml](forum-system/src/main/resources/application.yml) (port `27271`) or the AI service [application.yml](forum-ai/src/main/resources/application.yml) (port `8081`).
 
-### 5. Run the Application
+Do not commit real database passwords, API keys, or other sensitive configuration to a public repository.
 
-From the `forum-system/forum-system` directory, run:
+### 5. Run the Applications
+
+AI Q&A depends on the standalone service, so start `forum-ai` (JDK 17) first, then the forum:
 
 ```bash
+# Terminal 1: AI service (8081)
+mvn -f forum-ai/pom.xml spring-boot:run
+
+# Terminal 2: forum (27271)
+cd forum-system
 mvn spring-boot:run
 ```
 
@@ -143,15 +180,50 @@ mvn clean package
 java -jar target/forum-system-0.0.1-SNAPSHOT.jar
 ```
 
+When using IntelliJ IDEA: right-click `forum-ai/pom.xml` and choose **Add as Maven Project**, set the module SDK and language level to 17, and keep the root module on JDK 8. Do not mark `forum-ai/src` as a Sources Root of the root module, or Java 17 code will be compiled at language level 8 and fail.
+
 ### 6. Access the System
 
 After startup, open the following URLs using your configured port:
 
 - Home page: <http://localhost:27271/>
+- AI Q&A: <http://localhost:27271/ai.html> (after signing in)
 - Swagger API documentation: <http://localhost:27271/swagger-ui/index.html>
 - Health check: <http://localhost:27271/actuator/health>
 
-To try the main workflow, register an account, log in, select a board, publish an article, add a reply, or send a private message.
+To try the main workflow, register an account, log in, select a board, publish an article, add a reply, or send a private message. After signing in, you can also open "AI Q&A" in the navigation bar and ask questions about existing articles.
+
+## AI Q&A
+
+### Knowledge Base
+
+`KnowledgeBaseService` rebuilds the knowledge base once on startup. It can also be triggered from the "Rebuild" button on the AI page or by calling `POST /ai/api/kb/rebuild`:
+
+1. **Load**: `ForumDocumentLoader` reads `t_article`, `t_board`, `t_user`, and `t_article_reply`, assembling article content and replies into Spring AI `Document` objects with title, board, author, and URL metadata.
+2. **Split**: `ChineseTextSplitter` splits on Chinese punctuation and newlines, accumulating chunks of at most 500 characters.
+3. **Embed**: DashScope `text-embedding-v4` (1024 dimensions), or the built-in offline model when `EMBEDDING_PROVIDER=none`.
+4. **Store**: chunks are written into `SimpleVectorStore`; rebuilds delete the previous chunks first.
+
+### Request Flow
+
+The page calls `POST /ai/api/chat`, which is proxied to `/api/chat` on the AI service. `RagChatService` first retrieves documents to return cited sources, then asks `ChatClient` to generate the answer. Two advisors are attached:
+
+- `MessageChatMemoryAdvisor`: keeps the latest 10 messages per `sessionId` for multi-turn conversations.
+- `QuestionAnswerAdvisor`: embeds the question, retrieves the top-K chunks, injects them into the prompt, and calls the model.
+
+The system prompt instructs the model to answer only from retrieved articles, and to say that nothing relevant was found and suggest posting instead of fabricating an answer.
+
+### Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| POST | `/ai/api/chat` | Q&A with body `{"sessionId":"...","message":"..."}` |
+| POST | `/ai/api/chat/reset` | Clear conversation memory |
+| GET | `/ai/api/kb/status` | Knowledge-base status (articles, replies, chunks) |
+| POST | `/ai/api/kb/rebuild` | Rebuild the knowledge base |
+| GET | `/ai/api/kb/search?query=...` | Debug retrieval and inspect matched chunks |
+
+Tunable properties live in the `forum-ai` `application.yml`: `forum.ai.knowledge.max-chunk-chars`, `top-k`, `similarity-threshold`, and `forum.ai.conversation.max-messages`.
 
 ## Engineering Highlights
 
@@ -185,6 +257,8 @@ The project is currently intended for learning and single-instance use. The foll
 - List pagination, indexing, and concurrent counter updates need further work.
 - Local sessions require shared session storage or a redesigned authentication approach for multi-instance deployment.
 - Before production use, password hashing must be upgraded and logs containing passwords or other sensitive data must be removed.
+- The vector store is in-memory: it is rebuilt on startup, and newly published articles are not synchronized automatically until a rebuild is triggered.
+- AI Q&A depends on external model and embedding services, so it is unavailable when the network or API keys fail (the offline embedding model can be used as a fallback).
 
 Future work should prioritize correctness, security, and testability. Caching, message queues, search services, or microservices should be introduced only in response to measured requirements rather than for technology stacking.
 
