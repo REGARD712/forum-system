@@ -1,0 +1,61 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: forum-ai
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3308/forum_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: ${MYSQL_PASSWORD}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+  ai:
+    # 模型自动配置开关：
+    # chat=openai：对话使用 DeepSeek（OpenAI 兼容协议）
+    # 默认 embedding=none：使用内置的本地向量模型；改成 dashscope 即切换为阿里云百炼
+    model:
+      chat: openai
+      embedding: ${EMBEDDING_PROVIDER:dashscope}
+      # 百炼只用于向量化，其余能力保持关闭，避免没有 Key 时启动失败
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      rerank: none
+    openai:
+      # 对话模型使用 DeepSeek（OpenAI 兼容协议）
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      chat:
+        options:
+          model: ${DEEPSEEK_MODEL:deepseek-flash}
+          temperature: 0.3
+    dashscope:
+      # 切换百炼向量模型时配置：EMBEDDING_PROVIDER=dashscope、DASHSCOPE_API_KEY=sk-xxx
+      api-key: ${DASHSCOPE_API_KEY:}
+      embedding:
+        options:
+          # 百炼向量模型，v4 默认 1024 维
+          model: text-embedding-v4
+          dimensions: 1024
+
+forum:
+  ai:
+    knowledge:
+      # 单个文本块的最大字符数（中文按字符切分）
+      max-chunk-chars: 500
+      # 检索返回的文档块数量
+      top-k: 4
+      # 相似度阈值，0 表示不过滤（由大模型根据上下文判断是否相关）
+      similarity-threshold: 0.0
+    conversation:
+      # 单次会话保留的最大消息条数
+      max-messages: 10
+
+logging:
+  level:
+    root: info
+    com.me.forum.ai: debug

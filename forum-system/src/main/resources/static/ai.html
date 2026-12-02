@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AI 问答 - 论坛系统</title>
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link href="./dist/css/tabler.min.css?1674944402" rel="stylesheet" />
+  <link rel="stylesheet" href="./dist/css/jquery.toast.css">
+  <style>
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: #f3f6fb;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部栏 */
+    .ai-header {
+      flex: none;
+      padding: 10px 0;
+      background: #fff;
+      border-bottom: 1px solid #e8ecf3;
+    }
+
+    .ai-header .container-xl {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ai-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .ai-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      box-shadow: 0 2px 6px rgba(32, 41, 69, .16);
+    }
+
+    .ai-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1f2937;
+      letter-spacing: .3px;
+    }
+
+    .ai-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ai-btn {
+      border: 1px solid #dfe5ef;
+      background: #fff;
+      color: #475569;
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13px;
+      line-height: 1.4;
+      transition: all .2s ease;
+    }
+
+    .ai-btn:hover {
+      border-color: #206bc4;
+      color: #206bc4;
+      background: #f4f8ff;
+    }
+
+    .ai-btn-primary {
+      border-color: #206bc4;
+      background: #206bc4;
+      color: #fff;
+    }
+
+    .ai-btn-primary:hover {
+      border-color: #1b5aa8;
+      background: #1b5aa8;
+      color: #fff;
+    }
+
+    /* 知识库状态：单行，始终在聊天框上方，不遮挡内容 */
+    .kb-bar {
+      flex: none;
+      width: 100%;
+      max-width: 900px;
+      margin: 14px auto 0;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: #6b778c;
+    }
+
+    .kb-text {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kb-text .badge {
+      margin-right: 6px;
+      vertical-align: 1px;
+    }
+
+    .kb-rebuild {
+      flex: none;
+      border: none;
+      background: transparent;
+      color: #206bc4;
+      font-size: 12.5px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      transition: background .2s ease;
+    }
+
+    .kb-rebuild:hover {
+      background: #e8f1fd;
+    }
+
+    .kb-rebuild:disabled {
+      color: #9aa4b8;
+      cursor: default;
+      background: transparent;
+    }
+
+    /* 聊天区域：占满剩余高度 */
+    .ai-shell {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 12px 16px 20px;
+      display: flex;
+    }
+
+    .chat-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border: 1px solid #e6e8ef;
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(32, 41, 69, .08);
+      overflow: hidden;
+    }
+
+    .chat-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      background: linear-gradient(180deg, #fafbfe 0%, #f5f7fc 100%);
+    }
+
+    .msg-row {
+      display: flex;
+      margin-bottom: 16px;
+    }
+
+    .msg-row.user {
+      justify-content: flex-end;
+    }
+
+    .bubble {
+      max-width: 76%;
+      padding: 11px 15px;
+      border-radius: 16px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 14px;
+    }
+
+    .msg-row.assistant .bubble {
+      background: #fff;
+      border: 1px solid #e9edf5;
+      color: #1f2937;
+      border-top-left-radius: 4px;
+      box-shadow: 0 1px 3px rgba(32, 41, 69, .05);
+    }
+
+    .msg-row.user .bubble {
+      background: linear-gradient(135deg, #2f7de1 0%, #206bc4 100%);
+      color: #fff;
+      border-top-right-radius: 4px;
+      box-shadow: 0 4px 12px rgba(32, 107, 196, .22);
+    }
+
+    .sources {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .source-item {
+      font-size: 12px;
+      border: 1px dashed #d7dbe7;
+      border-radius: 8px;
+      padding: 6px 10px;
+      background: #f8fafc;
+      color: #475569;
+    }
+
+    .source-item a {
+      font-weight: 600;
+      color: #206bc4;
+      text-decoration: none;
+    }
+
+    .source-item a:hover {
+      text-decoration: underline;
+    }
+
+    .chat-footer {
+      flex: none;
+      border-top: 1px solid #eef1f6;
+      padding: 14px 18px 12px;
+      background: #fff;
+    }
+
+    .chat-input {
+      resize: none;
+      min-height: 48px;
+      max-height: 140px;
+      padding: 12px 14px;
+      border: 1px solid #dfe5ef;
+      border-radius: 14px;
+      background: #f8fafc;
+      transition: all .2s ease;
+    }
+
+    .chat-input:focus {
+      background: #fff;
+      border-color: #8fb9ef;
+      box-shadow: 0 0 0 3px rgba(32, 107, 196, .12);
+    }
+
+    .send-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 0 22px;
+      height: 48px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #2f7de1 0%, #206bc4 100%);
+      box-shadow: 0 4px 12px rgba(32, 107, 196, .25);
+      transition: all .2s ease;
+    }
+
+    .send-btn:hover {
+      background: linear-gradient(135deg, #2a70cc 0%, #1b5aa8 100%);
+    }
+
+    .send-btn:disabled {
+      opacity: .6;
+      box-shadow: none;
+    }
+
+    .chat-tip {
+      margin-top: 8px;
+      color: #9aa4b8;
+      font-size: 12px;
+    }
+
+    .typing span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 3px;
+      border-radius: 50%;
+      background: #9aa4b8;
+      animation: blink 1.2s infinite ease-in-out;
+    }
+
+    .typing span:nth-child(2) {
+      animation-delay: .2s;
+    }
+
+    .typing span:nth-child(3) {
+      animation-delay: .4s;
+    }
+
+    @keyframes blink {
+
+      0%,
+      80%,
+      100% {
+        opacity: .25;
+      }
+
+      40% {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 576px) {
+      .ai-title {
+        font-size: 15px;
+      }
+
+      .ai-btn {
+        padding: 5px 12px;
+        font-size: 12px;
+      }
+
+      .kb-bar {
+        margin-top: 10px;
+      }
+
+      .ai-shell {
+        padding: 8px 10px 12px;
+      }
+
+      .chat-body {
+        padding: 16px;
+      }
+
+      .bubble {
+        max-width: 86%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <header class="navbar navbar-light d-print-none ai-header">
+      <div class="container-xl">
+        <a href="./index.html" class="ai-brand">
+          <img src="./image/forum-logo.png" alt="论坛 logo" class="ai-logo">
+          <span class="ai-title">论坛 AI 助手</span>
+        </a>
+        <div class="ai-actions">
+          <a href="./index.html" class="btn ai-btn">返回论坛</a>
+          <button id="btn_clear" class="btn ai-btn ai-btn-primary">清空对话</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 知识库状态：单行，位于聊天框上方 -->
+    <div class="kb-bar">
+      <span id="kb_status" class="kb-text">知识库加载中...</span>
+      <button id="btn_rebuild" class="kb-rebuild">重建知识库</button>
+    </div>
+
+    <main class="ai-shell">
+      <section class="chat-card">
+        <div id="chat_body" class="chat-body">
+          <div class="msg-row assistant">
+            <div class="bubble">你好，我是论坛智能助手。我会根据论坛已有的帖子回答问题，试试问我帖子里都聊了什么吧。</div>
+          </div>
+        </div>
+        <div class="chat-footer">
+          <div class="input-group align-items-end">
+            <textarea id="chat_input" class="form-control chat-input"
+              placeholder="输入问题，Enter 发送，Shift + Enter 换行"></textarea>
+            <button id="btn_send" class="btn send-btn ms-2">发送</button>
+          </div>
+          <div class="chat-tip">回答由大模型基于论坛帖子检索生成，仅供参考。</div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+
+<script>
+  const API_BASE = '/ai/api';
+  const SESSION_KEY = 'forum_ai_session_id';
+  const chatBody = document.getElementById('chat_body');
+  const chatInput = document.getElementById('chat_input');
+  const btnSend = document.getElementById('btn_send');
+  const btnClear = document.getElementById('btn_clear');
+  const btnRebuild = document.getElementById('btn_rebuild');
+  const kbStatus = document.getElementById('kb_status');
+
+  let sending = false;
+  let sessionId = sessionStorage.getItem(SESSION_KEY);
+  if (!sessionId) {
+    sessionId = newSessionId();
+    sessionStorage.setItem(SESSION_KEY, sessionId);
+  }
+
+  function newSessionId() {
+    if (window.crypto && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return 'sess-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
+
+  function escapeHtml(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function appendUser(text) {
+    const row = document.createElement('div');
+    row.className = 'msg-row user';
+    row.innerHTML = '<div class="bubble">' + escapeHtml(text) + '</div>';
+    chatBody.appendChild(row);
+    scrollToBottom();
+  }
+
+  function appendTyping() {
+    const row = document.createElement('div');
+    row.className = 'msg-row assistant';
+    row.id = 'typing_row';
+    row.innerHTML = '<div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>';
+    chatBody.appendChild(row);
+    scrollToBottom();
+    return row;
+  }
+
+  function appendAssistant(answer, sources) {
+    const row = document.createElement('div');
+    row.className = 'msg-row assistant';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = answer || '（没有返回内容）';
+
+    if (sources && sources.length > 0) {
+      const sourceBox = document.createElement('div');
+      sourceBox.className = 'sources';
+      sources.forEach(function (source) {
+        const item = document.createElement('div');
+        item.className = 'source-item';
+        const title = escapeHtml(source.title || '未命名帖子');
+        const meta = [source.boardName, source.authorName].filter(Boolean).map(escapeHtml).join(' · ');
+        const link = source.url ? ('<a href="' + escapeHtml(source.url) + '" target="_blank">' + title + '</a>') : title;
+        item.innerHTML = '引用帖子：' + link + (meta ? '（' + meta + '）' : '');
+        sourceBox.appendChild(item);
+      });
+      bubble.appendChild(sourceBox);
+    }
+
+    row.appendChild(bubble);
+    chatBody.appendChild(row);
+    scrollToBottom();
+  }
+
+  function appendError(message) {
+    const row = document.createElement('div');
+    row.className = 'msg-row assistant';
+    row.innerHTML = '<div class="bubble text-danger">' + escapeHtml(message) + '</div>';
+    chatBody.appendChild(row);
+    scrollToBottom();
+  }
+
+  function scrollToBottom() {
+    chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  async function loadStatus() {
+    try {
+      const response = await fetch(API_BASE + '/kb/status');
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+      }
+      const data = await response.json();
+      const state = data.ready
+        ? '<span class="badge bg-green-lt">已就绪</span>'
+        : '<span class="badge bg-red-lt">未就绪</span>';
+      let text = '帖子 ' + data.articleCount + ' 篇 · 回复 ' + data.replyCount +
+        ' 条 · 文本块 ' + data.chunkCount + ' 个' +
+        (data.updatedAt ? ' · 更新于 ' + escapeHtml(data.updatedAt) : '');
+      if (!data.ready) {
+        text = data.message ? '知识库构建失败（悬停查看详情）' : '知识库未就绪';
+      }
+      kbStatus.innerHTML = state + '<span>' + text + '</span>';
+      kbStatus.title = data.message || text;
+    } catch (e) {
+      kbStatus.innerHTML = '<span class="badge bg-red-lt">不可用</span><span>无法连接 AI 服务</span>';
+      kbStatus.title = '无法连接 AI 服务';
+    }
+  }
+
+  async function sendMessage() {
+    const text = chatInput.value.trim();
+    if (!text || sending) {
+      return;
+    }
+    sending = true;
+    btnSend.disabled = true;
+    chatInput.value = '';
+    appendUser(text);
+    const typing = appendTyping();
+
+    try {
+      const response = await fetch(API_BASE + '/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sessionId, message: text })
+      });
+      const data = await response.json().catch(function () { return {}; });
+      typing.remove();
+      if (!response.ok || data.error) {
+        appendError(data.error || '请求失败（HTTP ' + response.status + '）');
+      } else {
+        appendAssistant(data.answer, data.sources);
+      }
+    } catch (e) {
+      typing.remove();
+      appendError('请求失败：' + e.message);
+    } finally {
+      sending = false;
+      btnSend.disabled = false;
+      chatInput.focus();
+    }
+  }
+
+  btnSend.addEventListener('click', sendMessage);
+  chatInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+  btnClear.addEventListener('click', async function () {
+    try {
+      await fetch(API_BASE + '/chat/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sessionId })
+      });
+    } catch (e) {
+      // 忽略清空失败，仍然重置本地会话
+    }
+    sessionId = newSessionId();
+    sessionStorage.setItem(SESSION_KEY, sessionId);
+    chatBody.innerHTML = '<div class="msg-row assistant"><div class="bubble">对话已清空，可以开始新的提问。</div></div>';
+  });
+
+  btnRebuild.addEventListener('click', async function () {
+    if (!confirm('将重新读取论坛帖子并构建知识库，确认继续？')) {
+      return;
+    }
+    btnRebuild.disabled = true;
+    btnRebuild.textContent = '重建中...';
+    try {
+      const response = await fetch(API_BASE + '/kb/rebuild', { method: 'POST' });
+      const data = await response.json().catch(function () { return {}; });
+      if (data.error) {
+        alert('重建失败：' + data.error);
+      }
+    } catch (e) {
+      alert('重建失败：' + e.message);
+    } finally {
+      btnRebuild.disabled = false;
+      btnRebuild.textContent = '重建知识库';
+      loadStatus();
+    }
+  });
+
+  loadStatus();
+</script>
+
+</html>

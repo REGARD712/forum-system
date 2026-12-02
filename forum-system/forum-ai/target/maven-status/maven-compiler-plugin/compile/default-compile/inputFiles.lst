@@ -1,0 +1,14 @@
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\AiApplication.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\config\AiProperties.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\config\RagConfig.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\controller\AiController.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\controller\AiExceptionHandler.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\model\ChatAnswer.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\model\ChatRequest.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\model\KbStatus.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\model\SourceItem.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\rag\ChineseTextSplitter.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\rag\ForumDocumentLoader.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\rag\KnowledgeBaseService.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\rag\LocalTextEmbeddingModel.java
+C:\JAVA\项目\基于Spring全家桶的论坛系统\forum-system\forum-system\forum-ai\src\main\java\com\me\forum\ai\service\RagChatService.java

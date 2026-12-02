@@ -1,0 +1,17 @@
+com\me\forum\ai\controller\AiController.class
+com\me\forum\ai\rag\ChineseTextSplitter.class
+com\me\forum\ai\config\AiProperties$Conversation.class
+com\me\forum\ai\rag\ForumDocumentLoader$LoadResult.class
+com\me\forum\ai\config\AiProperties$Knowledge.class
+com\me\forum\ai\config\RagConfig.class
+com\me\forum\ai\model\ChatAnswer.class
+com\me\forum\ai\config\AiProperties.class
+com\me\forum\ai\rag\KnowledgeBaseService.class
+com\me\forum\ai\model\ChatRequest.class
+com\me\forum\ai\model\KbStatus.class
+com\me\forum\ai\rag\ForumDocumentLoader.class
+com\me\forum\ai\model\SourceItem.class
+com\me\forum\ai\rag\LocalTextEmbeddingModel.class
+com\me\forum\ai\AiApplication.class
+com\me\forum\ai\controller\AiExceptionHandler.class
+com\me\forum\ai\service\RagChatService.class
