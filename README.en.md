@@ -197,7 +197,7 @@ To try the main workflow, register an account, log in, select a board, publish a
 
 ### Knowledge Base
 
-`KnowledgeBaseService` rebuilds the knowledge base once on startup. It can also be triggered from the "Rebuild" button on the AI page or by calling `POST /ai/api/kb/rebuild`:
+`KnowledgeBaseService` builds the knowledge base once on startup. Afterwards, every status check or question checks a data fingerprint (row counts, max IDs, and latest update times) and rebuilds automatically when articles or replies change, so no manual step is needed; the "Rebuild" button is only for forcing a refresh.
 
 1. **Load**: `ForumDocumentLoader` reads `t_article`, `t_board`, `t_user`, and `t_article_reply`, assembling article content and replies into Spring AI `Document` objects with title, board, author, and URL metadata.
 2. **Split**: `ChineseTextSplitter` splits on Chinese punctuation and newlines, accumulating chunks of at most 500 characters.
@@ -211,7 +211,7 @@ The page calls `POST /ai/api/chat`, which is proxied to `/api/chat` on the AI se
 - `MessageChatMemoryAdvisor`: keeps the latest 10 messages per `sessionId` for multi-turn conversations.
 - `QuestionAnswerAdvisor`: embeds the question, retrieves the top-K chunks, injects them into the prompt, and calls the model.
 
-The system prompt instructs the model to answer only from retrieved articles, and to say that nothing relevant was found and suggest posting instead of fabricating an answer.
+The system prompt instructs the model to prefer retrieved articles. When the retrieved chunks are unrelated to the question, the model answers from its own general knowledge, starts the reply with a clear note, and the API returns no article citations to avoid misleading sources.
 
 ### Endpoints
 

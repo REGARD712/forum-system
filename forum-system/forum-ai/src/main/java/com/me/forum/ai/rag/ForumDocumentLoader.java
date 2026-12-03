@@ -55,10 +55,29 @@ public class ForumDocumentLoader {
             order by r.articleId, r.id
             """;
 
+    private static final String FINGERPRINT_SQL = """
+            select concat(
+                     (select count(*) from t_article), '|',
+                     (select coalesce(max(id), 0) from t_article), '|',
+                     (select coalesce(cast(max(updateTime) as char), '') from t_article), '|',
+                     (select count(*) from t_article_reply), '|',
+                     (select coalesce(max(id), 0) from t_article_reply), '|',
+                     (select coalesce(cast(max(updateTime) as char), '') from t_article_reply)
+                   ) as fingerprint
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public ForumDocumentLoader(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+    }
+
+    /**
+     * 帖子与回复的数据指纹：数量、最大 ID 和最后更新时间。
+     * 任意一项变化都说明知识库需要重建。
+     */
+    public String fingerprint() {
+        return jdbcTemplate.queryForObject(FINGERPRINT_SQL, String.class);
     }
 
     /**

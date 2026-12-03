@@ -197,7 +197,7 @@ java -jar target/forum-system-0.0.1-SNAPSHOT.jar
 
 ### 知识库构建
 
-`KnowledgeBaseService` 在应用启动后自动重建一次知识库，也可以在页面点击「重建知识库」或调用 `POST /ai/api/kb/rebuild` 手动触发：
+`KnowledgeBaseService` 在应用启动后自动构建一次知识库。之后每次查看知识库状态或发起问答时，都会先检查帖子数据指纹（数量、最大 ID、最后更新时间），发现有新帖、回复或修改时自动重建，无需手动操作；页面上的「重建知识库」按钮仅用于强制刷新。
 
 1. **加载**：`ForumDocumentLoader` 读取 `t_article`、`t_board`、`t_user`、`t_article_reply`，把帖子正文与回复组装成 `Document`，并记录标题、版块、作者、链接等元数据。
 2. **切分**：`ChineseTextSplitter` 按中文标点与换行切句，累积成不超过 500 字的文本块。
@@ -211,7 +211,7 @@ java -jar target/forum-system-0.0.1-SNAPSHOT.jar
 - `MessageChatMemoryAdvisor`：按 `sessionId` 保留最近 10 条消息，支持多轮追问；
 - `QuestionAnswerAdvisor`：自动完成“问题向量化 → topK 召回 → 注入提示词 → 调用大模型”。
 
-系统提示要求模型只依据检索到的帖子回答，找不到时说明论坛暂无相关信息并建议发帖，避免编造。
+系统提示要求模型优先依据检索到的帖子回答；当检索结果与问题无关时，改用自身的通用知识回答，并在开头注明“论坛暂无相关帖子，以下回答来自模型通用知识”，此时接口不返回帖子引用，避免误导。
 
 ### 接口
 
