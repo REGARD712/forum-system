@@ -1,5 +1,6 @@
 package com.me.forum.ai.service;
 
+import com.me.forum.ai.config.RagConfig;
 import com.me.forum.ai.model.ChatAnswer;
 import com.me.forum.ai.model.SourceItem;
 import com.me.forum.ai.rag.KnowledgeBaseService;
@@ -26,13 +27,17 @@ public class RagChatService {
 
     private static final Logger log = LoggerFactory.getLogger(RagChatService.class);
 
-    private final ChatClient chatClient;
+    private final ChatClient forumChatClient;
+
+    private final ChatClient generalChatClient;
 
     private final KnowledgeBaseService knowledgeBaseService;
 
     public RagChatService(ChatClient forumChatClient,
+                          ChatClient generalChatClient,
                           KnowledgeBaseService knowledgeBaseService) {
-        this.chatClient = forumChatClient;
+        this.forumChatClient = forumChatClient;
+        this.generalChatClient = generalChatClient;
         this.knowledgeBaseService = knowledgeBaseService;
     }
 
@@ -52,13 +57,28 @@ public class RagChatService {
             log.warn("知识库检索失败，将仅使用大模型自身知识回答：{}", e.getMessage());
         }
 
-        String answer = chatClient.prompt()
+        // 没有检索结果时直接走通用知识回答；有结果时由模型判断是否相关并决定回答方式
+        ChatClient client = documents.isEmpty() ? generalChatClient : forumChatClient;
+        String answer = client.prompt()
                 .user(message)
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, sessionId))
                 .call()
                 .content();
 
-        return new ChatAnswer(answer, toSources(documents));
+        // 模型声明使用通用知识回答时，不再展示论坛帖子引用，避免误导
+        List<SourceItem> sources = usedGeneralKnowledge(answer) ? List.of() : toSources(documents);
+        return new ChatAnswer(answer, sources);
+    }
+
+    /**
+     * 判断回答是否使用了模型通用知识。
+     */
+    private static boolean usedGeneralKnowledge(String answer) {
+        if (answer == null) {
+            return false;
+        }
+        String head = answer.trim().replaceFirst("^[\\s\"'「『【\\[]+", "");
+        return head.startsWith(RagConfig.GENERAL_ANSWER_MARK);
     }
 
     /**

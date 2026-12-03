@@ -23,13 +23,21 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RagConfig {
 
+    /**
+     * 通用知识回答的固定标记，服务端据此判断回答是否来自论坛知识库。
+     */
+    public static final String GENERAL_ANSWER_MARK = "论坛暂无相关帖子";
+
+    public static final String GENERAL_ANSWER_PREFIX = GENERAL_ANSWER_MARK + "，以下回答来自模型通用知识：";
+
     private static final String SYSTEM_PROMPT = """
-            你是论坛系统的智能助手，负责根据论坛已有的帖子内容回答用户问题。
+            你是论坛系统的智能助手，既可以依据论坛帖子回答，也可以使用通用知识回答。
             回答要求：
-            1. 优先依据知识库中检索到的帖子内容作答，不要编造帖子中不存在的信息；
-            2. 如果知识库中没有相关内容，请明确说明“论坛中暂未找到相关信息”，并建议用户发帖提问；
+            1. 当参考资料能够回答问题时，优先依据资料作答，不要编造资料中没有的论坛信息；
+            2. 当参考资料为空、与问题无关或不足以回答时，直接使用你自己的通用知识回答，
+               并且回答必须以“论坛暂无相关帖子，以下回答来自模型通用知识：”开头；
             3. 使用简体中文，回答简洁、准确、友好；
-            4. 不要使用“根据上下文”“根据您提供的信息”这类冗余表达。
+            4. 不要使用“根据上下文”“根据您提供的信息”“根据参考资料”这类冗余表达。
             """;
 
     private static final String QA_PROMPT_TEMPLATE = """
@@ -40,8 +48,16 @@ public class RagConfig {
             {question_answer_context}
             ---------------------
 
-            请仅依据以上内容回答用户问题。如果以上内容不足以回答，请说明论坛中暂未找到相关信息，
-            并建议用户在论坛发帖提问。
+            请先判断以上内容是否与问题相关且足以回答：
+            - 如果相关且足够，请依据以上内容回答；
+            - 如果不相关、内容不足或为空，请使用你的通用知识回答，
+              并以“论坛暂无相关帖子，以下回答来自模型通用知识：”开头。
+            """;
+
+    private static final String GENERAL_SYSTEM_PROMPT = """
+            你是论坛系统的智能助手。论坛知识库中没有检索到与用户问题相关的帖子。
+            请直接使用你的通用知识回答，并且回答必须以“论坛暂无相关帖子，以下回答来自模型通用知识：”开头。
+            使用简体中文，回答简洁、准确、友好，不要提及“上下文”“参考资料”等字样。
             """;
 
     @Bean
@@ -78,6 +94,17 @@ public class RagConfig {
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),
                         questionAnswerAdvisor)
+                .build();
+    }
+
+    /**
+     * 知识库没有可用结果时使用：不挂载检索 Advisor，直接让模型用通用知识回答。
+     */
+    @Bean
+    public ChatClient generalChatClient(ChatModel chatModel, ChatMemory chatMemory) {
+        return ChatClient.builder(chatModel)
+                .defaultSystem(GENERAL_SYSTEM_PROMPT)
+                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
                 .build();
     }
 }
